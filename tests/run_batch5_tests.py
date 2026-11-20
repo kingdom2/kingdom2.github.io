@@ -60,7 +60,7 @@ async def t5_prev(b,base):
     pj=json.loads(await planjson(pg));by={x['customerId']:x for x in json.loads(pj0)}
     check('P8 بعد «تطبيق»: العميل المحدد آخر عميل بموقع في الخطة المحفوظة، بلا فقد/تكرار، حقول العناصر كما هي، وبلا الموقع في النهاية',L[-1]==e['id'] and sorted(ids1)==sorted(ids0) and len(set(ids1))==len(ids1) and all(by[x['customerId']]==x for x in pj) and [valid(x) for x in g]==sorted([valid(x) for x in g],reverse=True),[L[-1],e['id']])
     await show_plan(pg);t2=await opt_modal(pg);l2=await prev_list(pg)
-    check('P9 إعادة فتح المعاينة بعد التطبيق (الافتراضي «آخر عميل» = العميل المحدد): مستقر، لا تغيير مطلوب',('لا حاجة للتغيير' in t2) and 'تطبيق الترتيب الجديد' not in t2,t2[:200])
+    kk=kms(t2);check('P9 (محدَّث لإصلاح المسار) إعادة فتح المعاينة بعد تطبيق نهاية محددة: الافتراضي صار «نهاية حرة»، فتظهر معاينة صالحة بنفس العملاء ولا تزيد مسافتها عن الحالية',('نهاية حرة' in t2) and len(kk)==2 and kk[1]<=kk[0]+1e-9,t2[:200])
     await pg.click('#modal [data-act=close]')
     check('P10 لا أخطاء JS',not errs(c),errs(c)[:3]);await c.c.close()
 

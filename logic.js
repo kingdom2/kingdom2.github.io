@@ -122,7 +122,7 @@ function routeStartCheck(items,o){o=o||{};const geo=o.geo||_geo,done=o.isDone||(
  return{ok:true,source:src,start:null}}
 /* 4.5: o.end = 'last' (الافتراضي = سلوك 4.4 حرفياً) | 'customer' (+o.endId: يُثبَّت في آخر موضع حر لذوي المواقع) | 'return' (مسار مغلق: ضلع العودة داخل دالة الهدف، بلا تثبيت لآخر عميل).
    يرجع {err} دون أي ترتيب عند خيار غير صالح. في وضع customer لا يوجد رجوع للترتيب الأصلي (القيد من المستخدم)، وقد يزيد الطول: saved سالب. */
-function optimizeRoute(items,o){o=o||{};const n=items.length,geo=o.geo||_geo,done=o.isDone||(()=>false),start=o.start||null,mode=o.end==='customer'||o.end==='return'?o.end:'last',closed=mode==='return',fixEnd=mode==='last'&&o.fixEnd!==false;
+function optimizeRoute(items,o){o=o||{};const n=items.length,geo=o.geo||_geo,done=o.isDone||(()=>false),start=o.start||null,mode=o.end==='customer'||o.end==='return'?o.end:'last',closed=mode==='return',fixEnd=mode==='last'&&o.fixEnd===true;   /* إصلاح المسار: النهاية حرة افتراضياً؛ تثبيت آخر محطة لا يكون إلا بطلب صريح fixEnd:true (كان الافتراضي يثبّت آخر محطة في ترتيب الخطة المشتق من الأولوية) */
  if(closed){const c=routeStartCheck(items,{source:start?'gps':'first',gps:start,gpsT:o.startT,now:o.now,requireFresh:!!start,geo,isDone:done});if(!c.ok)return{err:c.err}}   /* 4.5-fix: انطلاق GPS للمغلق يلزمه طابع زمني موثوق وعمر ≤5 دقائق (startT = وقت الحصول على الموقع، now = وقت الحساب) */
  let ek=-1;if(mode==='customer'){const idOf=o.idOf||(x=>x&&x.customerId);ek=o.endId==null?-1:items.findIndex(x=>idOf(x)===o.endId);
   if(ek<0)return{err:'العميل المحدد ليس في الخطة'};if(done(items[ek]))return{err:'زيارة منفّذة: موضعها ثابت ولا تصلح نقطة نهاية'};if(!geo(items[ek]))return{err:'بلا موقع: لا يمكن أن يكون نقطة نهاية'}}
@@ -137,14 +137,29 @@ function optimizeRoute(items,o){o=o||{};const n=items.length,geo=o.geo||_geo,don
  const M=mov.filter(m=>m!==pf&&m!==pe),S=slots.filter((_,k)=>!(pf&&k===0)&&!(pe&&k===slots.length-1));
  if(pf)res[slots[0]]=pf.x;if(pe)res[slots[slots.length-1]]=pe.x;
  const cost=perm=>{perm.forEach((m,k)=>{res[S[k]]=m.x});return routeLenM(res,start,geo,closed)};
+ /* إصلاح المسار: الأولوية تحدد من يُزار لا ترتيبه. الترتيب الابتدائي هنا جغرافي بحت ومستقل عن ترتيب الخطة الحالي: المحطات تُرتَّب قانونياً (خط العرض/الطول ثم المعرّف) ثم تُبنى عدة جولات ابتدائية (أقرب جار من نقطة الانطلاق أو من أطراف المجموعة، أقرب جار عكسي، الإدراج الأرخص، المسح الزاوي بالاتجاهين)، ويُحسَّن كلٌّ منها بـ2-opt وOr-opt نفسيهما ويُختار الأقصر. ترتيب الخطة لا يدخل إلا حارساً أخيراً: إن لم يتحسن عليه المسار يبقى كما هو (سطر kept أدناه). */
+ const idOf2=o.idOf||(x=>x&&x.customerId),P=m=>geo(m.x),dm=(a,b)=>dist(P(a),P(b)),dp=(q,m)=>dist(q,P(m));
+ const Mc=M.slice().sort((a,b)=>{const p=P(a),q=P(b);return p[0]-q[0]||p[1]-q[1]||String(idOf2(a.x)).localeCompare(String(idOf2(b.x)))});
  const f0=n&&geo(items[0]),anchor=start||(f0&&(pf||done(items[0]))?f0:null);
- const nn=()=>{const rest=M.slice(),out=[];let cur=anchor;if(!cur&&rest.length){const cen=[rest.reduce((a,m)=>a+geo(m.x)[0],0)/rest.length,rest.reduce((a,m)=>a+geo(m.x)[1],0)/rest.length];let b=0;rest.forEach((m,i)=>{if(dist(geo(m.x),cen)>dist(geo(rest[b].x),cen))b=i});cur=geo(rest[b].x);out.push(rest.splice(b,1)[0])}
-  while(rest.length){let b=0;rest.forEach((m,i)=>{if(dist(cur,geo(m.x))<dist(cur,geo(rest[b].x)))b=i});const m=rest.splice(b,1)[0];out.push(m);cur=geo(m.x)}return out};
+ const cen=Mc.length?[Mc.reduce((a,m)=>a+P(m)[0],0)/Mc.length,Mc.reduce((a,m)=>a+P(m)[1],0)/Mc.length]:null,ref=anchor||cen;
+ const farFrom=(q,L)=>{let b=null;L.forEach(m=>{if(!b||dp(q,m)>dp(q,b)+1e-9)b=m});return b};
+ const nnFrom=(cur,rest)=>{rest=rest.slice();const out=[];while(rest.length){let b=0;rest.forEach((m,i)=>{if(dp(cur,m)<dp(cur,rest[b])-1e-9)b=i});const m=rest.splice(b,1)[0];out.push(m);cur=P(m)}return out};
+ const pl=perm=>routeLenM([].concat(pf?[pf.x]:[],perm.map(m=>m.x),pe?[pe.x]:[]),start,geo,closed);
+ const cheapest=seed=>{let path=[seed],rest=Mc.filter(m=>m!==seed);while(rest.length){let bm=-1,bk=0,bc=Infinity;rest.forEach((m,i)=>{for(let k=0;k<=path.length;k++){const c=pl(path.slice(0,k).concat(m,path.slice(k)));if(c<bc-1e-9){bc=c;bm=i;bk=k}}});const m=rest.splice(bm,1)[0];path=path.slice(0,bk).concat(m,path.slice(bk))}return path};
+ const sweep=()=>{if(!ref)return[];const ang=m=>Math.atan2(P(m)[0]-ref[0],P(m)[1]-ref[1]),L=Mc.slice().sort((a,b)=>ang(a)-ang(b)||dp(ref,a)-dp(ref,b));let gi=0,gm=-1;L.forEach((m,i)=>{const nx=L[(i+1)%L.length];let g=ang(nx)-ang(m);if(i===L.length-1)g+=2*Math.PI;if(g>gm+1e-12){gm=g;gi=(i+1)%L.length}});return L.slice(gi).concat(L.slice(0,gi))};
+ const starts=[];
+ if(Mc.length>1){
+  if(anchor){starts.push(nnFrom(anchor,Mc));const fa=farFrom(anchor,Mc);starts.push([fa].concat(nnFrom(P(fa),Mc.filter(m=>m!==fa))).reverse());starts.push(cheapest(fa))}
+  else{const ex=[farFrom(cen,Mc)],ks=[m=>P(m)[0],m=>-P(m)[0],m=>P(m)[1],m=>-P(m)[1]];ks.forEach(f=>{const b=Mc.reduce((a,m)=>f(m)<f(a)-1e-12?m:a,Mc[0]);if(!ex.includes(b))ex.push(b)});ex.forEach(e=>starts.push([e].concat(nnFrom(P(e),Mc.filter(m=>m!==e)))));starts.push(cheapest(ex[0]))}
+  const sw=sweep();starts.push(sw);starts.push(sw.slice().reverse())}
+ else starts.push(Mc.slice());
  const improve=perm=>{let best=cost(perm),m=perm.length;for(let pass=0;pass<60;pass++){let any=false;
    for(let i=0;i<m-1;i++)for(let j=i+1;j<m;j++){const t=perm.slice(0,i).concat(perm.slice(i,j+1).reverse(),perm.slice(j+1)),c=cost(t);if(c<best-1e-6){perm=t;best=c;any=true}}
    for(let L=1;L<=3;L++)for(let i=0;i+L<=m;i++){const seg=perm.slice(i,i+L),rest=perm.slice(0,i).concat(perm.slice(i+L));for(let k=0;k<=rest.length;k++){if(k===i)continue;const t=rest.slice(0,k).concat(seg,rest.slice(k)),c=cost(t);if(c<best-1e-6){perm=t;best=c;any=true;break}}}
    if(!any)break}return{perm,c:best}};
- let b0=improve(M.slice()),b1=improve(nn()),w=b1.c<b0.c-1e-6?b1:b0;
+ let cand=starts.filter((sp,i)=>starts.findIndex(t=>t.length===sp.length&&t.every((m,k)=>m===sp[k]))===i);
+ if(cand.length>(Mc.length>60?1:3)&&Mc.length>30)cand=cand.map((sp,i)=>({sp,i,c:cost(sp)})).sort((a,b)=>a.c-b.c||a.i-b.i).slice(0,Mc.length>60?1:3).sort((a,b)=>a.i-b.i).map(x=>x.sp);   /* خطط كبيرة (>30 محطة): يُحسَّن أفضل 3 جولات ابتدائية فقط (وأفضل واحدة فوق 60 محطة) حفاظاً على زمن الاستجابة على الهاتف */
+ let w=null;cand.forEach(sp=>{const r=improve(sp);if(!w||r.c<w.c-1e-6)w=r});
  cost(w.perm);const after=routeLenM(res,start,geo,closed),st=start?'gps':(pf?'first':'none');
  if(mode!=='customer'&&after>before+1e-6)return Object.assign({order:items.slice(),before,after:before,saved:0,changed:false,start:st,kept:true},closed?{end:mode}:{});   /* لا تحسّن قابل للتمثيل (مثلاً بلا موقع في الوسط بين منفّذة): يبقى الترتيب كما هو */
  const out={order:res.slice(),before,after,saved:before-after,changed:!items.every((x,i)=>x===res[i]),start:st};

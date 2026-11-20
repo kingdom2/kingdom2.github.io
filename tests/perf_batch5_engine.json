@@ -1,30 +1,30 @@
 [
  {
   "n": 12,
-  "closed": 10,
-  "customer": 6,
-  "open": 8,
+  "closed": 34,
+  "customer": 21,
+  "open": 30,
   "err": null
  },
  {
   "n": 50,
-  "closed": 1348,
-  "customer": 1180,
-  "open": 1257,
+  "closed": 3369,
+  "customer": 3654,
+  "open": 7728,
   "err": null
  },
  {
   "n": 100,
-  "closed": 11826,
-  "customer": 10466,
-  "open": 9167,
+  "closed": 38565,
+  "customer": 19788,
+  "open": 13961,
   "err": null
  },
  {
   "n": 120,
-  "closed": 22602,
-  "customer": 20596,
-  "open": 17542,
+  "closed": 16327,
+  "customer": 18769,
+  "open": 15026,
   "err": null
  }
 ]

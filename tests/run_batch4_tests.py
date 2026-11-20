@@ -180,7 +180,7 @@ async def t_opt_flow(b,base):
     check('OP6 حقول عناصر الخطة (السبب/المصدر) محفوظة، ولا تتغير أي بيانات خارج الخطة (لقطة بلا plans)',all(by[x['customerId']]==x for x in a) and await snap_no_plans(pg)==snp and len(snp)>2000)
     items=await cust_geo(pg,new);loc=[x for x in items if valid(x)];flags=[valid(x) for x in items]
     seq=[U]+[(float(x['lat']),float(x['lng'])) for x in loc];ka=sum(hav(seq[i],seq[i+1]) for i in range(len(seq)-1))/1000*1.3
-    check('OP7 المسافة الفعلية للترتيب المحفوظ (haversine مستقل) = «بعد التحسين» المعروض (±0.1 كم)، وأقل من قبل، والعملاء بلا موقع في النهاية، وآخر عميل بموقع لم يتغير',abs(ka-k[1])<0.11 and ka<kb and flags==sorted(flags,reverse=True) and [x['id'] for x in loc][-1]==[x['id'] for x in (await cust_geo(pg,old)) if valid(x)][-1],[ka,k,kb])
+    check('OP7 المسافة الفعلية للترتيب المحفوظ (haversine مستقل) = «بعد التحسين» المعروض (±0.1 كم)، وأقل من قبل، والعملاء بلا موقع في النهاية (محدَّث لإصلاح المسار: النهاية حرة فلا يُشترط بقاء آخر عميل)',abs(ka-k[1])<0.11 and ka<kb and flags==sorted(flags,reverse=True),[ka,k,kb])
     await show_plan(pg);t2=await opt_modal(pg)
     check('OP8 إعادة التحسين بعد التطبيق: لا تغيير مطلوب (لا يظهر زر التطبيق)، وهو مستقر',('لا حاجة للتغيير' in t2) and 'تطبيق الترتيب الجديد' not in t2,t2[:160])
     await pg.click('#modal [data-act=close]')
@@ -196,7 +196,7 @@ async def t_opt_frozen(b,base):
     check('OPF1 الزيارات المنفّذة (مواضع 2 و4) تبقى في مكانها المطلق بعد التطبيق، ولا فقد ولا تكرار',r==['ok','ok'] and o1[1]==o0[1] and o1[3]==o0[3] and sorted(o0)==sorted(o1) and o0!=o1,[r,o0[:5],o1[:5]])
     items=await cust_geo(pg,o0);last=[x['id'] for x in items if valid(x)][-1]
     items1=await cust_geo(pg,o1)
-    check('OPF2 آخر عميل بموقع (نقطة النهاية) ثابت، والعملاء بلا موقع في النهاية',[x['id'] for x in items1 if valid(x)][-1]==last and [valid(x) for x in items1]==sorted([valid(x) for x in items1],reverse=True))
+    check('OPF2 (محدَّث لإصلاح المسار: النهاية حرة) العملاء بلا موقع في النهاية، ولا فقد ولا تكرار',sorted(o0)==sorted(o1) and [valid(x) for x in items1]==sorted([valid(x) for x in items1],reverse=True))
     # وضع «أول عميل»: يبقى الأول في مكانه
     await pg.evaluate(BAD_ORDER_JS)  # يعيد ترتيب سيئاً (المنفّذة تبقى كما هي فعلياً بحسب موضعها)
     pj2=json.loads(await planjson(pg));await show_plan(pg);await opt_modal(pg);await pg.click('[data-act=poptm][data-m=first]');await pg.wait_for_function("document.querySelector('#modal').textContent.includes('أول عميل في الخطة')||true");await pg.wait_for_timeout(600)
@@ -210,9 +210,14 @@ async def t_opt_guards(b,base):
     c,pg=await plan_page(b,base,geo=True)
     await pg.evaluate("core.planDay(today(),12)");await pg.evaluate(BAD_ORDER_JS);await show_plan(pg)
     # خطة متغيرة بعد المعاينة
-    await opt_modal(pg);ids=await pg.evaluate("POPT.ids");await pg.evaluate("core.planMove(today(),core_ids0,1)".replace('core_ids0',"POPT.ids[0]"))
+    # (محدَّث لإصلاح المسار) المحرك صار مستقلاً عن ترتيب الإدخال: إعادة ترتيب يدوي بعد المعاينة لا يغيّر الناتج، فيُطبَّق الترتيب المعروض نفسه بالضبط؛ أما تغيير العضوية فيُرفض
+    await opt_modal(pg);ids=await pg.evaluate("POPT.ids");await pg.evaluate("(async()=>{for(const i of POPT.ids){const r=await core.planMove(today(),i,1);if(!r||!r.err)break}})()");await pg.wait_for_timeout(300)
+    await pg.click('[data-act=poptok]');await pg.wait_for_timeout(700);now_ids=[x['id'] for x in await plan_items(pg)]
+    check('OPG1a إعادة ترتيب يدوي بعد المعاينة: يُطبَّق الترتيب المعروض نفسه بالضبط (الناتج مستقل عن ترتيب الإدخال)',now_ids==ids,[])
+    await show_plan(pg);await pg.evaluate("core.planDay(today(),12)");await pg.evaluate(BAD_ORDER_JS);await show_plan(pg)
+    await opt_modal(pg);ids=await pg.evaluate("POPT.ids");await pg.evaluate("core.planRemove(today(),POPT.ids[POPT.ids.length-1])");await pg.wait_for_timeout(300)
     pj=await planjson(pg);await pg.click('[data-act=poptok]');await pg.wait_for_timeout(700)
-    check('OPG1 إن تغيّرت الخطة بعد المعاينة: يُرفض التطبيق برسالة، ولا تُستبدل الخطة المعدلة',await planjson(pg)==pj and 'تغيّرت الخطة' in await pg.inner_text('#toast'),[])
+    check('OPG1 إن تغيّرت عضوية الخطة بعد المعاينة: يُرفض التطبيق برسالة، ولا تُستبدل الخطة المعدلة',await planjson(pg)==pj and 'تغيّرت الخطة' in await pg.inner_text('#toast'),[])
     # فشل الحفظ
     await show_plan(pg);await opt_modal(pg);await pg.evaluate("window.__sp=core.savePlan;core.savePlan=async()=>{throw new Error('فشل مُحاكى')};0");pj=await planjson(pg)
     await pg.click('[data-act=poptok]');await pg.wait_for_timeout(600)
@@ -364,7 +369,7 @@ async def t_move_opt(b,base):
     await show_plan(pg);await opt_modal(pg);t=await pg.inner_text('#modal')
     if 'تطبيق الترتيب الجديد' in t:await pg.click('[data-act=poptok]');await pg.wait_for_timeout(900)
     s3=await state(pg)
-    check('MO1 نقل يدوي لأول وآخر عميل ثم «حسّن المسار»: المنفّذة ثابتة، حقول العناصر كما هي، بلا موقع في النهاية، وآخر عميل بموقع (بعد نقله يدوياً) يبقى هو الأخير',not inv_ok(s2,s3) and [x['id'] for k,x in enumerate(s3) if not x['done'] and x['loc']][-1]==last_loc,[inv_ok(s2,s3)])
+    check('MO1 نقل يدوي لأول وآخر عميل ثم «حسّن المسار»: المنفّذة ثابتة، حقول العناصر كما هي، بلا موقع في النهاية (محدَّث لإصلاح المسار: النهاية حرة فلا يُشترط بقاء آخر عميل منقول يدوياً)',not inv_ok(s2,s3),[inv_ok(s2,s3)])
     await show_plan(pg);t2=await opt_modal(pg)
     check('MO2 استقرار: إعادة التحسين مباشرة بعد التطبيق لا تقترح تغييراً',('لا حاجة للتغيير' in t2) and 'تطبيق الترتيب الجديد' not in t2);await pg.click('#modal [data-act=close]')
     # نقل بعد التحسين ثم تحسين من جديد

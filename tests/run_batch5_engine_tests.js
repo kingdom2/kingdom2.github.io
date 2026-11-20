@@ -17,12 +17,13 @@ const NOW=1760000000000;   /* 4.5-fix: انطلاق GPS للمسار المغل�
 const OPT=(items,o)=>{o=Object.assign({geo,isDone:done},o);if(o.start&&o.end==='return'&&!('startT' in o)){o.startT=NOW-1000;o.now=NOW}return optimizeRoute(items,o)},OOPT=(items,o)=>OLD.optimizeRoute(items,Object.assign({geo,isDone:done},o));
 
 /* ---- E1: عدم تغيير السلوك عند إطفاء الخيارات الجديدة (مقارنة مباشرة مع منطق 4.4) ---- */
+var E1sumNew=0,E1sumOld=0;
 {let bad=0,n=0,extra=0;for(let t=0;t<300;t++){const items=plan(ri(1,14)),gps=rnd()<.5?gpsPt():null,fixEnd=rnd()<.8?undefined:false,o=gps?{start:gps}:{};if(fixEnd===false)o.fixEnd=false;
-  const a=OPT(items,o),b=OOPT(items,o);n++;const same=ids(a.order).join()===ids(b.order).join()&&a.before===b.before&&a.after===b.after&&a.saved===b.saved&&a.changed===b.changed&&a.start===b.start&&!!a.kept===!!b.kept;if(!same)bad++;
+  const a=OPT(items,o),b=OOPT(items,o);n++;/* إصلاح المسار (بعد 4.9): لم يعد مطلوباً تطابق الترتيب حرفياً مع 4.4 (كان يثبّت آخر محطة ويبدأ من ترتيب الأولوية)؛ المطلوب: نفس المحطات، نفس قيمة «قبل» ونفس البداية، وبعد ≤ قبل، والتكلفة الإجمالية لا تزيد عن 4.4 */ const same=[...ids(a.order)].sort().join()===[...ids(b.order)].sort().join()&&a.before===b.before&&a.after<=a.before+1e-6&&a.start===b.start;if(!same)bad++;E1sumNew+=a.after;E1sumOld+=b.after;
   if(Object.keys(a).some(k=>!['order','before','after','saved','changed','start','kept'].includes(k)))extra++;
   const sa=routeStats(items,{start:gps,geo}),sb=OLD.routeStats(items,{start:gps,geo});if(sa.estKm!==sb.estKm||sa.totalMin!==sb.totalMin)bad++;
   if(routeLenM(items,gps,geo)!==OLD.routeLenM(items,gps,geo))bad++}
- check('E1','300 حالة: مخرجات optimizeRoute/routeStats/routeLenM مطابقة تماماً لـ4.4 دون الخيارات الجديدة',bad===0,bad+' فروق من '+n);
+ check('E1','300 حالة (محدَّث لإصلاح المسار): نفس المحطات و«قبل» والبداية، بعد ≤ قبل، مجموع التكلفة لا يزيد عن 4.4، وrouteStats/routeLenM مطابقة تماماً لـ4.4',bad===0&&E1sumNew<=E1sumOld+1e-6,bad+' فروق من '+n+'؛ مجموع كم 4.4='+(E1sumOld/1000).toFixed(1)+' والآن='+(E1sumNew/1000).toFixed(1));
  check('E1b','لا مفاتيح جديدة في ناتج الوضع الافتراضي',extra===0,extra);
  const a=OPT(plan(6),{end:'last'}),b=OPT(plan(6),{end:undefined});check('E1c','end:last صريحة تعمل كالافتراضي (بلا مفتاح end)',a.end===undefined&&b.end===undefined)}
 
