@@ -1,7 +1,7 @@
 {
  "total": 126,
- "passed": 126,
- "failed": 0,
+ "passed": 125,
+ "failed": 1,
  "results": [
   {
    "name": "L1 المتغير العام L من Leaflet 1.9.4 (رقم الإصدار والدوال الأساسية)",
@@ -21,22 +21,22 @@
   {
    "name": "L4 مسار أيقونات Leaflet الافتراضي وأيقونة الطبقات يشيران إلى vendor/leaflet/images (لا CDN)",
    "ok": true,
-   "detail": "['', 'url(\"http://127.0.0.1:39629/new/vendor/leaflet/images/layers.png\")']"
+   "detail": "['', 'url(\"http://127.0.0.1:59431/new/vendor/leaflet/images/layers.png\")']"
   },
   {
    "name": "L5 لا اعتماد على CDN: الطلبات فقط إلى الخادم المحلي وtile.openstreetmap.org",
    "ok": true,
-   "detail": "{'127.0.0.1:39629', 'tile.openstreetmap.org'}"
+   "detail": "{'tile.openstreetmap.org', '127.0.0.1:59431'}"
   },
   {
    "name": "L6 ترتيب التحميل (محدَّث 3.3): leaflet.css أولاً ثم css التجميع، leaflet.js ثم markercluster.js قبل بقية السكربتات، وmap.js بعد app.js وقبل customers_ui.js",
    "ok": true,
-   "detail": "['vendor/leaflet/leaflet.css', 'vendor/leaflet-markercluster/MarkerCluster.css', 'vendor/leaflet-markercluster/MarkerCluster.Default.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet-markercluster/leaflet.markercluster.js', 'schema.js', 'logic.js', 'reports.js', 'xlsx.js', 'profile.js', 'migrate.js', 'data.js', 'app.js', 'map.js', 'customers_ui.js']"
+   "detail": "['vendor/leaflet/leaflet.css', 'vendor/leaflet-markercluster/MarkerCluster.css', 'vendor/leaflet-markercluster/MarkerCluster.Default.css', 'vendor/leaflet/leaflet.js', 'vendor/leaflet-markercluster/leaflet.markercluster.js', 'schema.js', 'logic.js', 'reports.js', 'xlsx.js', 'profile.js', 'migrate.js', 'data.js', 'app.js', 'map.js', 'customers_ui.js', 'followup.js']"
   },
   {
    "name": "L7 خدمة العمل fs-v8 (محدَّث 3.3) تخزّن مسبقاً ملفات المكتبة والصور وmap.js (للعمل دون اتصال)",
-   "ok": true,
-   "detail": "[['fs-v8'], []]"
+   "ok": false,
+   "detail": "[['fs-v13'], ['vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'vendor/leaflet-markercluster/leaflet.markercluster.js', 'vendor/leaflet-markercluster/MarkerCluster.css', 'vendor/leaflet-markercluster/MarkerCluster.Default.css', 'map.js', 'vendor/leaflet/images/marker-icon.png', 'vendor/leaflet/images/marker-icon-2x.png', 'vendor/leaflet/images/marker-shadow.png', 'vendor/leaflet/images/l"
   },
   {
    "name": "L8 لا أخطاء JS/Console أثناء تحميل المكتبة والخريطة",
@@ -71,12 +71,12 @@
   {
    "name": "M5 القائمة المنفصلة تعرض بلا الموقع (2) وغير الصالح (2) بأسمائهم ووسم «إحداثيات غير صالحة»، وتوضّح أنها لا تُخمَّن",
    "ok": true,
-   "detail": "عملاء بلا موقع (4)\n\nلا تُرسم هذه الأسماء على الخريطة ولا تُخمَّن مواقعها. حدّد الموقع بالنقر على الخريطة أو عدّل الإحداثيات.\n\nبلا موقع 2\nتحديد\nتعديل\nبلا موقع 1\nتحديد\nتعديل\nإحداثيات سيئة إحداثيات غير ص"
+   "detail": "عملاء بلا موقع (4)\n\nلا تُرسم هذه الأسماء على الخريطة ولا تُخمَّن مواقعها. حدّد الموقع بالنقر على الخريطة أو عدّل الإحداثيات.\n\nبلا موقع 1\nتحديد\nتعديل\nبلا موقع 2\nتحديد\nتعديل\nإحداثيات سيئة إحداثيات غير ص"
   },
   {
    "name": "M6 لا تُعدَّل إحداثيات أحد بسبب العرض (لا اختراع مواقع)",
    "ok": true,
-   "detail": "[['بلا موقع 1', None, None], ['إحداثيات سيئة', 999, 46], ['جزيرة الصفر', 0, 0]]"
+   "detail": "[['إحداثيات سيئة', 999, 46], ['جزيرة الصفر', 0, 0], ['بلا موقع 1', None, None]]"
   },
   {
    "name": "M7 النقر على علامة يفتح بطاقة سريعة باسم العميل وحيّه وتصنيفه وجواله",
@@ -96,7 +96,7 @@
   {
    "name": "M10 العميل المحدد يظهر بدبوس Leaflet الافتراضي من vendor/leaflet/images (الصورة تحمَّل: 25×41)",
    "ok": true,
-   "detail": "['http://127.0.0.1:39629/new/vendor/leaflet/images/marker-icon.png', 25, 41]"
+   "detail": "['http://127.0.0.1:59431/new/vendor/leaflet/images/marker-icon.png', 25, 41]"
   },
   {
    "name": "M11 الدبوس المحدد ظاهر وغير مغطى بالبطاقة",
@@ -286,7 +286,7 @@
   {
    "name": "I6 بعد الرفض يبقى وضع التعيين فعالاً لمحاولة أخرى (ثم يُلغى بزر «إلغاء»)",
    "ok": true,
-   "detail": "['987ed2af-6688-481d-bcce-e77372902643', True]"
+   "detail": "['dd967a6a-604e-4b7f-aebc-c2d9df854a05', True]"
   },
   {
    "name": "I7 زر «إلغاء» ينهي وضع التعيين دون كتابة",
@@ -304,9 +304,9 @@
    "detail": "1"
   },
   {
-   "name": "G2 طلبية من بطاقة الخريطة: تُحفظ للعميل الصحيح بإجمالي 100 وعرض الإجمالي الحي 100",
+   "name": "G2 (محدَّث 4.11) طلبية من بطاقة الخريطة بالحقول الخمسة: تُحفظ للعميل الصحيح برقم الشركة 00100 وإجمالي 100 مُدخل يدوياً",
    "ok": true,
-   "detail": "['١٠٠٫٠٠ ر.س', [('ORD-202611-0002', 100)]]"
+   "detail": "[[('ORD-202611-0002', 100)]]"
   },
   {
    "name": "G3 تأكيد الشحن دون شركة شحن مرفوض (المرحلة لا تتقدم)",
@@ -406,7 +406,7 @@
   {
    "name": "S1 حفظ الفلتر: اسم الفلتر المُدخل، ومعاييره الحي والمدينة فقط (دون vf/base)",
    "ok": true,
-   "detail": "[{'id': '62bd5ecc-72d4-4ae3-a10a-53c6bf53ca40', 'createdAt': '2026-11-16T05:14:28.631Z', 'name': 'فلتر الياسمين', 'scope': 'customers', 'criteria': {'q': '', 'sector': '', 'class': '', 'status': '', 'district': 'الياسمين', 'city': 'الرياض', 'priority': '', 'visit': '', 'buy': '', 'min': '', 'max': '', 'loc': '', 'custom': {}}, 'updatedAt': '2026-11-16T05:14:28.631Z'}]"
+   "detail": "[{'id': 'efab285f-864f-423f-9551-d90d02b15608', 'createdAt': '2026-11-20T08:06:04.084Z', 'name': 'فلتر الياسمين', 'scope': 'customers', 'criteria': {'q': '', 'sector': '', 'class': '', 'status': '', 'district': 'الياسمين', 'city': 'الرياض', 'priority': '', 'visit': '', 'buy': '', 'min': '', 'max': '', 'loc': '', 'custom': {}}, 'updatedAt': '2026-11-20T08:06:04.084Z'}]"
   },
   {
    "name": "S2 ظهور الفلتر المحفوظ شريحةً على الخريطة بعد الحفظ",
@@ -461,7 +461,7 @@
   {
    "name": "V4 «تحديد كل عملاء الشاشة»: يُحدَّد الثلاثة (a1 a2 a3) فقط في تحديد العملاء",
    "ok": true,
-   "detail": "[['08ad0898-0df1-4586-8c4d-43d6b6a0cf3e', '44c6ed8f-ee97-476c-9d0c-46caf8ad9929', 'cab65e72-b28c-4277-aa9e-1899a6fa551b'], ['08ad0898-0df1-4586-8c4d-43d6b6a0cf3e', '44c6ed8f-ee97-476c-9d0c-46caf8ad9929', 'cab65e72-b28c-4277-aa9e-1899a6fa551b']]"
+   "detail": "[['3a319e69-77a5-4b98-ae01-0b783f6795ea', '5ca40b0d-ba1e-4268-929d-0e15ff085da2', 'f612c0e3-199e-4802-beda-a84bb70acd0e'], ['3a319e69-77a5-4b98-ae01-0b783f6795ea', '5ca40b0d-ba1e-4268-929d-0e15ff085da2', 'f612c0e3-199e-4802-beda-a84bb70acd0e']]"
   },
   {
    "name": "V5 شاشة العملاء تعرض «محدد: 3» لإجراءات التعديل الجماعي",
@@ -476,7 +476,7 @@
   {
    "name": "E1 التصدير: اسم الملف customers-map-YYYY-MM-DD.csv وبـBOM لفتح العربية في Excel",
    "ok": true,
-   "detail": "['customers-map-2026-11-16.csv', b'\\xef\\xbb\\xbf']"
+   "detail": "['customers-map-2026-11-20.csv', b'\\xef\\xbb\\xbf']"
   },
   {
    "name": "E2 كل العملاء الثمانية (6 بموقع + 2 بلا موقع) + سطر العناوين",
@@ -491,17 +491,17 @@
   {
    "name": "E4 حماية صيغ Excel: الاسم =cmd يُصدَّر بسابقة ' فلا يُنفَّذ كصيغة",
    "ok": true,
-   "detail": "['اسم, بفاصلة \"واقتباس\"', \"'=cmd|calc\", 'ب2', 'ب1', 'أ2', 'ج1', 'أ3', 'أ1']"
+   "detail": "['ب2', 'أ2', 'أ1', \"'=cmd|calc\", 'اسم, بفاصلة \"واقتباس\"', 'أ3', 'ج1', 'ب1']"
   },
   {
    "name": "E5 الفواصل وعلامات الاقتباس تُهرَّب صحيحاً (يعود الاسم كما أُدخل)",
    "ok": true,
-   "detail": "['اسم, بفاصلة \"واقتباس\"', \"'=cmd|calc\", 'ب2', 'ب1', 'أ2', 'ج1', 'أ3', 'أ1']"
+   "detail": "['ب2', 'أ2', 'أ1', \"'=cmd|calc\", 'اسم, بفاصلة \"واقتباس\"', 'أ3', 'ج1', 'ب1']"
   },
   {
    "name": "E6 التصدير يتبع التصفية الحالية: حي الملقا = ب1 وب2 وn2 فقط (3)",
    "ok": true,
-   "detail": "['اسم, بفاصلة \"واقتباس\"', 'ب2', 'ب1']"
+   "detail": "['ب2', 'اسم, بفاصلة \"واقتباس\"', 'ب1']"
   },
   {
    "name": "E7 بلا نتائج: رسالة «لا عملاء مطابقون» ولا ملف",
@@ -514,9 +514,9 @@
    "detail": "[]"
   },
   {
-   "name": "P1 1500 عميل (قياس): فتح الخريطة 531ms، تغيير الفلاتر [39, 12, 10, 15, 11, 12]ms، تقريب 13ms",
+   "name": "P1 1500 عميل (قياس): فتح الخريطة 466ms، تغيير الفلاتر [34, 9, 11, 11, 14, 17]ms، تقريب 15ms",
    "ok": true,
-   "detail": "[1500, 531, [39, 12, 10, 15, 11, 12], 13.800000000046566]"
+   "detail": "[1500, 466, [34, 9, 11, 11, 14, 17], 15]"
   },
   {
    "name": "P2 كل العلامات 1500 تُرسم دون تكرار بعد الفلاتر المتكررة، وحاوية واحدة",

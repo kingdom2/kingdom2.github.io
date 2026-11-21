@@ -227,6 +227,16 @@ function calcTotals(items,discount){let sub=0,ld=0;for(const i of items){sub+=i.
 function checkItems(items,discount){if(!Array.isArray(items)||!items.length)return'أضف بنداً واحداً على الأقل';
  for(const i of items){if(!String(i.name||'').trim())return'اسم المنتج مطلوب في كل بند';if(!(i.qty>0))return'الكمية يجب أن تكون أكبر من صفر';if(!(i.price>=0))return'سعر الوحدة غير صالح';if(!((i.discount||0)>=0)||(i.discount||0)>i.qty*i.price)return'خصم البند غير صالح'}
  if(!((Number(discount)||0)>=0))return'الخصم غير صالح';if(calcTotals(items,discount).total<0)return'الخصم أكبر من إجمالي الطلبية';return null}
+/* 4.11: الطلبية سجل واحد بخمسة حقول من نظام الشركة (بلا بنود). orderNo نص (تُحفظ الأصفار)، total يدخله المستخدم ولا يُحسب. الطلبيات القديمة (items[]) تبقى كما هي. */
+const ordNo=o=>o&&o.orderNo?String(o.orderNo):(o?o.no:'');
+const _dg=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776).replace(/[٫,]/g,'.').trim();
+function checkSimple(p){const orderNo=String(p.orderNo??'').trim();if(!orderNo)return{err:'رقم الطلبية مطلوب'};
+ const ic=_dg(p.itemsCount),q=_dg(p.qtyTotal),t=_dg(p.total),dt=String(p.discountText??'').trim();
+ if(ic===''||!(Number(ic)>=1)||!Number.isInteger(Number(ic)))return{err:'عدد الأصناف يجب أن يكون عدداً صحيحاً أكبر من صفر'};
+ if(q===''||!(Number(q)>0))return{err:'الكمية يجب أن تكون أكبر من صفر'};
+ if(t===''||!(Number(t)>=0))return{err:'السعر الإجمالي مطلوب ويجب أن يكون رقماً غير سالب'};
+ if(dt.length>200)return{err:'نص الخصم طويل (الحد 200 حرفاً)'};
+ return{ok:{orderNo,itemsCount:Number(ic),qtyTotal:Number(q),total:Number(t),discountText:dt}}}
 const normItems=items=>(items||[]).map(i=>({name:String(i.name||'').trim(),qty:Number(i.qty),price:Number(i.price),discount:Number(i.discount)||0}));
 function orderAlerts(o,today,th){th={...DEFOT,...th};const out=[];if(TERMINAL.includes(o.status))return out;
  const last=k=>{const e=[...(o.timeline||[])].reverse().find(e=>e.to===k&&(e.kind==='stage'||e.kind==='rollback'));return e?ymd(e.at):null},age=k=>{const d=last(k);return d?dbt(d,today):0},i=stIdx(o.status),A=(key,text)=>out.push({key,text});

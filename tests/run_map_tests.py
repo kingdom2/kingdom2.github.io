@@ -333,11 +333,10 @@ async def t_orders_ui(b,base):
     # طلبية من البطاقة
     await open_map(pg);x,y=await pt(pg,ids['c3']);await pg.mouse.click(x,y);await pg.wait_for_timeout(400)
     await pg.click('#mcard [data-act=onew]');await pg.wait_for_selector('#of',timeout=4000)
-    await pg.fill('#of [data-ir="0"] [data-f=name]','طعام قطط 5كجم');await pg.fill('#of [data-ir="0"] [data-f=qty]','2');await pg.fill('#of [data-ir="0"] [data-f=price]','50')
-    tot=await pg.inner_text('#otot')
+    await pg.fill('#of [name=orderNo]','00100');await pg.fill('#of [name=itemsCount]','1');await pg.fill('#of [name=qtyTotal]','2');await pg.fill('#of [name=total]','100')   # محدَّث 4.11: نموذج الحقول الخمسة
     await pg.click('#of button[type=submit]');await pg.wait_for_timeout(900)
     os_=await pg.evaluate("core.allOrders().then(l=>l.filter(o=>o.customerId==='%s'))"%ids['c3'])
-    check('G2 طلبية من بطاقة الخريطة: تُحفظ للعميل الصحيح بإجمالي 100 وعرض الإجمالي الحي 100',len(os_)==1 and os_[0]['total']==100 and tot.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩٫','0123456789.')).startswith('100') and os_[0]['items'][0]['qty']in(2,'2'),[tot,[ (o['no'],o['total']) for o in os_]])
+    check('G2 (محدَّث 4.11) طلبية من بطاقة الخريطة بالحقول الخمسة: تُحفظ للعميل الصحيح برقم الشركة 00100 وإجمالي 100 مُدخل يدوياً',len(os_)==1 and os_[0]['total']==100 and os_[0]['orderNo']=='00100' and os_[0]['qtyTotal']==2 and os_[0]['itemsCount']==1,[[ (o['no'],o['total']) for o in os_]])
     oid=os_[0]['id'];st0=await pg.evaluate("stIdx(%s)"%__import__('json').dumps(os_[0]['status']))
     # فتح الطلبية وتمرير المراحل بالتأكيد اليدوي حتى الشحن
     await pg.evaluate("S.tab='orders';render()");await pg.wait_for_timeout(600)

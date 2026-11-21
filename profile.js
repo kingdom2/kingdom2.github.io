@@ -88,6 +88,6 @@ function globalSearch(q,d){q=String(q||'').trim();const k=nn(q),ph=normPhone(q),
  const byId=new Map(d.custs.map(c=>[c.id,c]));
  for(const c of d.custs){if(nn(ct0(c)).includes(k)&&k||(ph.length>=3&&[c.phone,c.phone2].some(p=>p&&p.includes(ph))))out.customers.push(c)}
  for(const t of d.contacts){const c=byId.get(t.customerId);if(!c)continue;if(k&&nn([t.name,t.role,t.email].join(' ')).includes(k)||(ph.length>=3&&t.phone&&t.phone.includes(ph)))out.contacts.push({...t,customerName:c.name})}
- for(const o of d.orders){const c=byId.get(o.customerId);if(!c)continue;if(k&&(nn(o.no).includes(k)||nn(c.name).includes(k)||(o.items||[]).some(i=>nn(i.name).includes(k))))out.orders.push({...o,customerName:c.name})}
+ for(const o of d.orders){const c=byId.get(o.customerId);if(!c)continue;if(k&&(nn(o.no).includes(k)||nn(o.orderNo).includes(k)||nn(c.name).includes(k)||(o.items||[]).some(i=>nn(i.name).includes(k))))out.orders.push({...o,customerName:c.name})}
  for(const p of d.products)if(k&&nn([p.name,p.sku,p.category].join(' ')).includes(k))out.products.push(p);
  out.customers.sort((a,b)=>a.name.localeCompare(b.name,'ar'));out.orders.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));return out}
