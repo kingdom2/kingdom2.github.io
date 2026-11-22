@@ -7,11 +7,16 @@ let core,S={tab:'cust',q:'',sel:new Set(),f:{custom:{}},sort:'name',cid:null},pi
 const blockMsg=b=>'لم يُحذف نهائياً '+b.length+' عميل لأن لهم تاريخاً تجارياً (مثلاً «'+b[0].name+'»: '+b[0].visits+' زيارة، '+b[0].orders+' طلبية، '+b[0].tasks+' متابعة). يبقون في السلة كأرشيف ويمكن استعادتهم.';
 const EXT={};   /* نقاط امتداد: customers_ui.js يضيف إجراءات وشاشات دون تضخيم هذا الملف */
 const TY={text:'نص',number:'رقم',date:'تاريخ',list:'قائمة'},TR=['customers','visits','plans','orders','tasks','contacts','reminders','activities','products'];
-const toast=m=>{const t=$('#toast');t.textContent=m;t.className='show';setTimeout(()=>t.className='',2600)};
+let TOT=0;const toast=(m,err)=>{const t=$('#toast');t.textContent=m;t.className='show'+(err?' err':'');if(err)document.querySelectorAll('form[data-busy]').forEach(f=>{delete f.dataset.busy;f.querySelectorAll('button.busy').forEach(x=>x.classList.remove('busy'))});clearTimeout(TOT);TOT=setTimeout(()=>t.className='',err||String(m).length>40?4200:2600)};   /* 4.12: رسالة الخطأ (err) بلون مختلف ومدة أطول */
+/* 4.12: تأخير البحث الفوري، وتحديث العنصر فقط إن تغيّر HTML (يحفظ التمرير والتركيز). كل كتابة إلى #list/#gres تمرّ عبر setHtml */
+const debounce=(fn,ms)=>{let t;const d=(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)};d.now=(...a)=>{clearTimeout(t);return fn(...a)};return d};
+const setHtml=(el,h)=>{if(el&&el.__h!==h){el.innerHTML=h;el.__h=h}};
+/* 4.12: منع الضغط المكرر على «حفظ»: النموذج يُقفل 1.2 ثانية ويظهر مؤشر تحميل (يُلتقط قبل بقية المستمعات) */
+document.addEventListener('submit',e=>{const f=e.target;if(!f||!f.dataset)return;if(f.dataset.busy){e.preventDefault();e.stopImmediatePropagation();return}f.dataset.busy=1;const bs=[...f.querySelectorAll('button[type=submit],button:not([type])')];bs.forEach(x=>x.classList.add('busy'));setTimeout(()=>{delete f.dataset.busy;bs.forEach(x=>x.classList.remove('busy'))},1200)},true);
 const openModal=h=>{$('#modal').innerHTML='<div>'+h+'</div>';$('#modal').className='on'};
 const closeModal=()=>{$('#modal').className='';if(pickRes){pickRes(null);pickRes=null}};
 const pick=(title,arr)=>new Promise(r=>{pickRes=r;openModal(`<h3>${title}</h3><select id=pk>${arr.map(x=>`<option>${esc(x)}</option>`).join('')}</select><div class=bar><button data-act=pkok>تطبيق</button><button class=sec data-act=close>إلغاء</button></div>`)});
-const fdate=iso=>iso?new Date(iso).toLocaleString('ar-SA-u-ca-gregory',{dateStyle:'medium',timeStyle:'short'}):'—';
+const fdate=iso=>iso?new Date(iso).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{dateStyle:'medium',timeStyle:'short'}):'—';
 
 const custX=async()=>{const x=await core.ctx(),td=today();return{x,td,ctx:{vm:x.vm,cad:x.cad,today:td,val:c=>ordVal(x.om.get(c.id),td),lastDone:c=>{const d=(x.vm.get(c.id)||[]).find(v=>v.done);return d?d.date:null}}}};
 async function listHtml(){const{x,td,ctx}=await custX(),all=x.custs,vm=x.vm,cad=x.cad,crit={...S.f,q:S.q};
@@ -42,8 +47,15 @@ const views={
    h+=`<h3>${l}</h3>`+v.map((x,i)=>`<span class=chip>${esc(x)} <b data-act=rml data-k=${k} data-i=${i}>✕</b></span>`).join('')+`<div class=bar><input id=n_${k} placeholder="إضافة"><button data-act=addl data-k=${k}>إضافة</button></div>`}
   const fs=await core.list('fields');
   return h+'<h3>حقول العميل المخصصة</h3>'+fs.map(f=>`<span class=chip>${esc(f.label)} (${TY[f.type]}) <b data-act=rmf data-id=${f.id}>✕</b></span>`).join('')+`<div class=g2><input id=fl placeholder="اسم الحقل"><select id=ft>${Object.entries(TY).map(([k,v])=>`<option value=${k}>${v}</option>`).join('')}</select></div><input id=fo placeholder="خيارات القائمة مفصولة بفاصلة"><div class=bar><button data-act=addf>إضافة حقل</button></div>`}};
+/* 4.12: أيقونات شريط التنقل (SVG خطّية موحّدة 24px) */
+const NAVI={cust:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17.5" cy="9" r="2.4"/><path d="M17 14.6c2.4.2 4 1.9 4 4.4"/>',map:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',plan:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>',orders:'<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>',dash:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',more:'<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>'};
+let RTAB=null,SY=0;addEventListener('scroll',()=>{SY=window.scrollY},{passive:true});   /* موضع التمرير يُتتبَّع بالحدث؛ قراءته وقت render تُجبر على إعادة تخطيط قائمة كبيرة */
 async function render(){const b=await core.backupStatus();
- $('#app').innerHTML=(EXT.banner?await EXT.banner():'')+(b.due?`<div class=warn>${b.last?'آخر نسخة نزّلتها قبل '+Math.floor(b.age)+' يوماً':'لم تنزّل نسخة احتياطية بعد'}${b.changes?' · '+b.changes+' تعديلاً غير محفوظ خارج التطبيق':''}. احفظ الملف خارج المتصفح (Drive/واتساب/الحاسوب). <a href=# data-act=tab data-k=bk>انسخ الآن</a></div>`:'')+'<main>'+await(views[S.tab]||views.cust)()+'</main><nav>'+[['cust','العملاء'],['map','الخريطة'],['plan','الخطة'],['orders','الطلبيات'],['dash','الأداء'],['more','المزيد']].map(([k,l])=>`<button data-act=tab data-k=${k} class="${S.tab===k||(k==='cust'&&S.tab==='prof')||(k==='more'&&['cov','rep','trash','bk','set','cls','prod','srch'].includes(S.tab))?'on':''}">${l}</button>`).join('')+'</nav>';if(S.tab==='map')initMap()}
+ const html=(EXT.banner?await EXT.banner():'')+(b.due?`<div class=warn>${b.last?'آخر نسخة نزّلتها قبل '+Math.floor(b.age)+' يوماً':'لم تنزّل نسخة احتياطية بعد'}${b.changes?' · '+b.changes+' تعديلاً غير محفوظ خارج التطبيق':''}. احفظ الملف خارج المتصفح (Drive/واتساب/الحاسوب). <a href=# data-act=tab data-k=bk>انسخ الآن</a></div>`:'')+'<main>'+await(views[S.tab]||views.cust)()+'</main><nav aria-label="التنقل الرئيسي">'+[['cust','العملاء'],['map','الخريطة'],['plan','الخطة'],['orders','الطلبيات'],['dash','الأداء'],['more','المزيد']].map(([k,l])=>{const on=S.tab===k||(k==='cust'&&S.tab==='prof')||(k==='more'&&['cov','rep','trash','bk','set','cls','prod','srch','fu'].includes(S.tab));return`<button data-act=tab data-k=${k} class="${on?'on':''}" aria-label="${l}"${on?' aria-current=page':''}><svg viewBox="0 0 24 24" aria-hidden=true>${NAVI[k]}</svg><span>${l}</span></button>`}).join('')+'</nav>';
+ /* حفظ موضع التمرير عند إعادة رسم القسم نفسه، وإبقاء مثيل Leaflet بدل تدميره وإعادة بنائه عند كل render */
+ const sy=SY,same=RTAB===S.tab,keep=S.tab==='map'&&typeof LMAP!=='undefined'&&LMAP&&LMAP.getContainer().isConnected?LMAP.getContainer():null;
+ $('#app').innerHTML=html;RTAB=S.tab;if(keep){const n=$('#lmap');if(n)n.replaceWith(keep)}if(same&&sy)window.scrollTo(0,sy);
+ if(S.tab==='map')initMap();if(typeof navBadges==='function')navBadges()}
 async function openForm(id,pre){const c=id?await core.get('customers',id):(pre||{}),allc=await core.list('customers'),dv=f=>[...new Set(allc.map(x=>x[f]).filter(Boolean))].sort(),[sec,dis,cls,sta]=await Promise.all(['sectors','districts','classes','statuses'].map(k=>core.getS(k))),cf=(await core.list('fields')).filter(f=>f.entity==='customers');
  const sel=(n,arr,v)=>`<select name=${n}><option value="">—</option>${[...arr,...(v&&!arr.includes(v)?[v]:[])].map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select>`,cv=c.custom||{};
  openModal(`<form id=f data-id="${id||''}"><h3>${id?'تعديل عميل':'عميل جديد'}</h3><label>اسم المحل *<input name=name value="${esc(c.name)}"></label><div class=g2><label>رقم العميل<input name=code value="${esc(c.code)}"></label><label>الجوال<input name=phone inputmode=tel value="${esc(c.phone)}"></label></div>
@@ -59,13 +71,13 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  d.freq=String(d.freq||'').trim()===''?null:Number(dig(d.freq));if(d.freq!==null&&!(d.freq>=1&&d.freq<=365))return toast('دورية الزيارة بين 1 و365 يوماً');
  let r=id?await core.update('customers',id,d):await core.create('customers',d);
  if(r.err==='duplicate'){if(!confirm('يوجد عميل بنفس الجوال: '+r.dup.name+'. حفظ مع ذلك؟'))return;r=await core.create('customers',d,true)}
- if(r.err)return toast(r.err);
+ if(r.err)return toast(r.err,1);
  if(d.district){const l=await core.getS('districts');if(!l.includes(d.district)){l.push(d.district);await core.setS('districts',l)}}
  closeModal();toast('تم الحفظ');if(S.tab==='map'&&typeof refreshMap==='function'&&$('#lmap'))refreshMap();else render()});
 async function doExport(share){const sn=await core.exportBackup(),name='backup-'+sn.createdAt.slice(0,10)+'.json',file=new File([JSON.stringify(sn)],name,{type:'application/json'});
  if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch{}}
  else{const u=URL.createObjectURL(file),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}render()}
-async function doRestore(o){const r=await core.restoreBackup(o);closeModal();if(r.err)toast(r.err);else{S.sel.clear();toast('تمت الاستعادة');render()}}
+async function doRestore(o){const r=await core.restoreBackup(o);closeModal();if(r.err)toast(r.err,1);else{S.sel.clear();toast('تمت الاستعادة');render()}}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const d=t.dataset,A=d.act;if(A==='tab')e.preventDefault();
  if(EXT[A])return EXT[A](d,t,e);
  if(A==='tab'){S.tab=d.k;S.sel.clear();return render()}
@@ -91,17 +103,18 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
  if(A==='addf'){const label=$('#fl').value.trim(),type=$('#ft').value,options=$('#fo').value.split(/[,،]/).map(x=>x.trim()).filter(Boolean);if(!label)return toast('اكتب اسم الحقل');if(type==='list'&&!options.length)return toast('أضف خيارات للقائمة');await core.create('fields',{entity:'customers',label,type,options});return render()}
  if(A==='rmf'){if(confirm('حذف الحقل؟ قيمه المخزنة تبقى في النسخ لكنها لن تظهر.')){await core.delField(d.id);render()}}});
 document.addEventListener('change',async e=>{const t=e.target;
- if(t.id==='file'&&t.files[0]){let o;try{o=JSON.parse(await t.files[0].text())}catch{return toast('الملف غير صالح')}const err=core.check(o);if(err)return toast(err);pending=o;
+ if(t.id==='file'&&t.files[0]){let o;try{o=JSON.parse(await t.files[0].text())}catch{return toast('الملف غير صالح')}const err=core.check(o);if(err)return toast(err,1);pending=o;
   openModal(`<h3>نسخة سليمة</h3><p>تاريخها: ${fdate(o.createdAt)}<br>عملاء: ${o.counts.customers} · زيارات: ${o.counts.visits} · طلبيات: ${o.counts.orders}</p><p class=muted>ستحل محل بياناتك الحالية، وتُنشأ نسخة تلقائية بها أولاً.</p><div class=bar><button class=danger data-act=rok>استعادة</button><button class=sec data-act=close>إلغاء</button></div>`)}
  if(t.id==='poend'){if(!POPT||POPT.busy)return;PEND=t.value||null;return poptShow(POPT.mode,null,true)}
  if(t.id==='poret'||t.dataset.rr!==undefined){const on=t.checked,inPrev=t.id==='poret';
-  if(on){const v=await retCheck(inPrev);if(!v.ok){t.checked=false;return toast(v.err)}}
+  if(on){const v=await retCheck(inPrev);if(!v.ok){t.checked=false;return toast(v.err,1)}}
   try{await core.setS('routeReturn',on)}catch(x){t.checked=!on;return toast('تعذر حفظ الإعداد: '+(x&&x.message?x.message:x))}
   toast('تم الحفظ');if(inPrev&&POPT)return poptShow(POPT.mode,null,true);return}
  if(t.dataset.s){const k=t.dataset.s;await core.setS(k,k==='driveKmh'?Math.min(120,Math.max(5,Number(t.value)||40)):k==='visitMin'?Math.min(240,Math.max(0,t.value===''?20:(Number.isFinite(Number(t.value))?Number(t.value):20))):k==='staleDays'?(t.value.trim()===''?null:Math.min(365,Math.max(1,Math.round(Number(t.value))||1))):k==='backupDays'||k==='dayCap'||k==='reactDays'?Math.max(1,Number(t.value)||(k==='dayCap'?12:k==='reactDays'?90:7)):t.value.trim());toast('تم الحفظ')}});
 document.addEventListener('click',e=>{if(e.target.closest('[data-act=rok]')&&pending){const o=pending;pending=null;doRestore(o)}});
-document.addEventListener('input',async e=>{if(e.target.id==='q'){S.q=e.target.value;$('#list').innerHTML=await listHtml()}
- if(e.target.dataset.cf){setCf(e.target.dataset.cf,e.target.value);$('#list').innerHTML=await listHtml();const fc=$('#fcount');if(fc)fc.textContent=critCount(S.f)}});
+let LSEQ=0;const listNow=async()=>{const n=++LSEQ,h=await listHtml();if(n===LSEQ)setHtml($('#list'),h);const fc=$('#fcount');if(fc)fc.textContent=critCount(S.f)},listDeb=debounce(listNow,200);
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;listDeb()}
+ if(e.target.dataset.cf){setCf(e.target.dataset.cf,e.target.value);listDeb()}});
 /* ---------- المرحلة 2: استيراد، خريطة، تغطية ---------- */
 let IMP=null,PLAN=null,MS={z:11,c:[24.7136,46.6753],fit:false},MF={q:'',sector:'',class:'',status:'',district:'',city:'',priority:'',visit:'',buy:'',min:'',max:'',loc:'',custom:{},vf:'',base:'osm'},MDEB=null,MVIEW=[],MALL=[],MV=[],SELID=null;
 const PAL=['#16a34a','#6b7280','#d97706','#dc2626','#7c3aed','#0891b2'];
@@ -166,7 +179,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   if(!confirm(`نقل ${n} سجل من «${v}» إلى «${rep||'بدون قيمة'}» ثم حذف «${v}»؟ تُنشأ نسخة تلقائية أولاً.`))return;const o=await core.removeItem(d.k,v,rep);toast('نُقل '+o.moved+' سجل وحُذف العنصر');return render()}});
 /* ---------- المرحلة 3: الزيارات والخطة ---------- */
 let PCB=null,MOVE=null,REP=null;
-const today=()=>ymd(new Date()),wdn=d=>new Date(d+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory',{weekday:'long',day:'numeric',month:'short'});
+const today=()=>ymd(new Date()),wdn=d=>new Date(d+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{weekday:'long',day:'numeric',month:'short'});
 const FL={done:'تحتسب زيارة فعلية',sale:'طلبية',follow:'يحتاج متابعة',post:'تأجيل'},WL={late:'تأخر الموعد',never:'لم تُزَر بعد',cls:'أهمية التصنيف (مضاعِف)',sales:'قيمة المشتريات',orderAge:'المدة منذ آخر طلبية',outcomes:'نتائج الزيارات السابقة',follow:'متابعة مستحقة',near:'القرب الجغرافي (خصم لكل كم)'};
 const outFlags=x=>[x.done&&'d',x.sale&&'s',x.follow&&'f',x.post&&'p'].filter(Boolean).join('');
 const cvCells=(L,vm,cad,td)=>{const tg=L.filter(c=>c.status!=='متوقف'),mo=td.slice(0,7),vis=tg.filter(c=>(vm.get(c.id)||[]).some(v=>v.done&&v.date.startsWith(mo))).length,late=tg.filter(c=>dueInfo(c,vm.get(c.id),cad,td).late>0).length;return`<td>${vis}</td><td>${tg.length?Math.round(vis/tg.length*100)+'%':'—'}</td><td>${late}</td>`};
@@ -244,12 +257,12 @@ async function srCalc(id,date){const[routes,ctx,p,inclStop,cap]=await Promise.al
 EXT.srsave=async()=>{const p=await core.getPlan(S.pd);if(!p||!p.items.length)return toast('لا خطة لحفظها');
  openModal(`<h3>حفظ هذا الترتيب كمسار</h3><p class=muted>يُحفظ ترتيب عملاء خطة ${esc(S.pd)} (${p.items.length} عميل) ليُستخدم لاحقاً في أي يوم.</p><label>اسم المسار<input id=srn maxlength=60 placeholder="مثال: ثلاثاء الدمام"></label><div class=bar><button data-act=srsaveok>حفظ</button><button class=sec data-act=close>إلغاء</button></div>`);$('#srn').focus()};
 EXT.srsaveok=async()=>{const[routes,ctx,p]=await Promise.all([srLoad(),core.ctx(),core.getPlan(S.pd)]);if(!p)return toast('لا خطة لحفظها');
- const r=srFromPlan(p.items,new Map(ctx.custs.map(c=>[c.id,c])),$('#srn').value,routes,new Date().toISOString());if(r.err)return toast(r.err);
+ const r=srFromPlan(p.items,new Map(ctx.custs.map(c=>[c.id,c])),$('#srn').value,routes,new Date().toISOString());if(r.err)return toast(r.err,1);
  await core.setS('savedRoutes',[...routes,r.route]);closeModal();toast('حُفظ المسار «'+r.route.name+'» ('+r.route.ids.length+' عميل)'+(r.skipped?' · تخطّيت '+r.skipped+' محذوفاً':''))};
 EXT.srlist=async()=>{const rs=await srLoad();
  openModal(`<h3>المسارات المحفوظة (${rs.length})</h3>`+(rs.length?rs.map(r=>`<div class=row style="display:block"><b>${esc(r.name)}</b> <span class=muted>${r.ids.length} عميل</span><div class=bar style="margin:4px 0"><button data-act=srprev data-id="${esc(r.id)}">استخدام لـ ${esc(S.pd)}</button><button class=sec data-act=xproute data-id="${esc(r.id)}">تصدير</button><button class=sec data-act=srren data-id="${esc(r.id)}">إعادة تسمية</button><button class=danger data-act=srdel data-id="${esc(r.id)}">حذف</button></div></div>`).join(''):'<p class=muted>لا مسارات محفوظة. افتح خطة يوم ورتّبها ثم «حفظ كمسار».</p>')+`<div class=bar><button class=sec data-act=close>إغلاق</button></div>`)};
 EXT.srprev=async d=>{const r=await srCalc(d.id,S.pd),o=r.o;SRP=null;
- if(o.err&&!o.excluded&&!o.dropped)return toast(o.err);
+ if(o.err&&!o.excluded&&!o.dropped)return toast(o.err,1);
  const sec=(t,l)=>l&&l.length?`<div class=warn style="border-radius:10px;text-align:right"><b>${t} (${l.length})</b>${srNames(l)}</div>`:'';
  let h=`<h3>معاينة: ${esc(r.route.name)} ← ${esc(S.pd)}</h3>`;
  if(o.err)h+=`<div class=warn style="border-radius:10px;text-align:right">لا يمكن التطبيق: ${esc(o.err)}</div>`;
@@ -263,7 +276,7 @@ EXT.srok=async()=>{if(!SRP||SRP.busy)return;SRP.busy=true;const{id,date,ids}=SRP
  SRP=null;closeModal();toast('طُبّق المسار «'+r.route.name+'»');render()};
 EXT.srren=async d=>{const rs=await srLoad(),r=rs.find(x=>x.id===d.id);if(!r)return;
  openModal(`<h3>إعادة تسمية المسار</h3><label>الاسم<input id=srn maxlength=60 value="${esc(r.name)}"></label><div class=bar><button data-act=srrenok data-id="${esc(r.id)}">حفظ</button><button class=sec data-act=srlist>رجوع</button></div>`)};
-EXT.srrenok=async d=>{const rs=await srLoad(),r=rs.find(x=>x.id===d.id);if(!r)return toast('المسار غير موجود');const n=srName($('#srn').value,rs,r.id);if(n.err)return toast(n.err);
+EXT.srrenok=async d=>{const rs=await srLoad(),r=rs.find(x=>x.id===d.id);if(!r)return toast('المسار غير موجود');const n=srName($('#srn').value,rs,r.id);if(n.err)return toast(n.err,1);
  await core.setS('savedRoutes',rs.map(x=>x.id===r.id?{...x,name:n.name}:x));toast('تمت إعادة التسمية');return EXT.srlist()};
 EXT.srdel=async d=>{const rs=await srLoad(),r=rs.find(x=>x.id===d.id);if(!r)return;if(!confirm('حذف المسار «'+r.name+'»؟ لا يتأثر أي يوم طُبّق عليه.'))return;
  await core.setS('savedRoutes',rs.filter(x=>x.id!==r.id));toast('حُذف المسار');return EXT.srlist()};
@@ -320,7 +333,7 @@ async function grpOpen(name){const all=await core.list('customers'),gs=grpOf(all
  <div class=g2><select data-gmove=${c.id}><option value="__">نقل إلى مجموعة…</option><option value="">بدون مجموعة</option><option value="__new">مجموعة جديدة…</option>${gs.filter(x=>x[0]!==name).map(x=>`<option>${esc(x[0])}</option>`).join('')}</select><select data-gsec=${c.id}><option value="__">القطاع: ${esc(c.sector||'—')}</option>${secs.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div>${c.lat!=null?`<a href="${gmUrl(c)}" target=_blank rel=noopener>الموقع</a>`:''}</div>`).join('')
  +urls.map((u,i)=>`<a class=btn href="${u}" target=_blank rel=noopener>فتح المسار في Google Maps${urls.length>1?' ('+(i+1)+'/'+urls.length+')':''}</a>`).join('')+'<p class=muted>الترتيب تقريبي بالمسافة المستقيمة؛ Google Maps يحسب الطريق الفعلي.</p><div class=bar><button class=sec data-act=close>إغلاق</button></div>')}
 document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='vf')return;e.preventDefault();const fd=Object.fromEntries(new FormData(f)),id=f.dataset.id,at=fd.at&&!isNaN(new Date(fd.at))?new Date(fd.at).toISOString():undefined,d={outcome:fd.outcome,notes:fd.notes,nextDate:fd.nextDate,followDate:fd.followDate,at};
- const r=id?await core.editVisit(id,d):await core.addVisit({...d,customerId:f.dataset.c,planId:f.dataset.plan,unplanned:!!f.dataset.un});if(r.err)return toast(r.err);closeModal();toast('تم حفظ الزيارة');await render();const vv=r.ok;if(vv&&vv.sale&&!(await core.allOrders()).some(o=>o.visitId===vv.id&&o.status!=='cancelled')&&confirm('نتيجة الزيارة «'+vv.outcome+'». هل تسجّل الطلبية الآن؟'))orderForm({customerId:vv.customerId,visitId:vv.id})});
+ const r=id?await core.editVisit(id,d):await core.addVisit({...d,customerId:f.dataset.c,planId:f.dataset.plan,unplanned:!!f.dataset.un});if(r.err)return toast(r.err,1);closeModal();toast('تم حفظ الزيارة');await render();const vv=r.ok;if(vv&&vv.sale&&!(await core.allOrders()).some(o=>o.visitId===vv.id&&o.status!=='cancelled')&&confirm('نتيجة الزيارة «'+vv.outcome+'». هل تسجّل الطلبية الآن؟'))orderForm({customerId:vv.customerId,visitId:vv.id})});
 document.addEventListener('input',async e=>{if(e.target.id!=='pcs')return;const q=e.target.value.trim().toLowerCase();if(!q){$('#pcl').innerHTML='';return}
  $('#pcl').innerHTML=(await core.list('customers')).filter(c=>ct(c).includes(q)).slice(0,25).map(c=>`<div class=row data-act=pcsel data-id=${c.id}><div class=t><b>${esc(c.name)}</b><div class=muted>${esc(c.district||'')} ${esc(c.phone||'')}</div></div></div>`).join('')});
 document.addEventListener('change',async e=>{const t=e.target,D=t.dataset;
@@ -338,17 +351,17 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
  if(A==='vedit')return openVisit({id:d.id});
  if(A==='vunplan')return pickCust(id=>openVisit({custId:id,unplanned:true}));
  if(A==='chist')return histOpen(d.id);
- if(A==='vcancel'){const r=prompt('سبب إلغاء الزيارة؟');if(r===null)return;const o=await core.cancelVisit(d.id,r);if(o.err)return toast(o.err);closeModal();toast('أُلغيت الزيارة وبقيت في السجل');return render()}
+ if(A==='vcancel'){const r=prompt('سبب إلغاء الزيارة؟');if(r===null)return;const o=await core.cancelVisit(d.id,r);if(o.err)return toast(o.err,1);closeModal();toast('أُلغيت الزيارة وبقيت في السجل');return render()}
  if(A==='vrestore'){await core.restoreVisit(d.id);closeModal();toast('تمت الاستعادة');return render()}
  if(A==='pcsel'){const cb=PCB;PCB=null;closeModal();return cb&&cb(d.id)}
- if(A==='padd')return pickCust(async id=>{const r=await core.planAdd(S.pd,id);if(r.err)toast(r.err);render()});
+ if(A==='padd')return pickCust(async id=>{const r=await core.planAdd(S.pd,id);if(r.err)toast(r.err,1);render()});
  if(A==='pd'){S.pd=addDays(S.pd||td,+d.d);return render()}
  if(A==='pmode'){S.pm=d.m;return render()}
  if(A==='pgo'){S.pd=d.d;S.pm='day';return render()}
  if(A==='pgen'){const cp=$('#pcap')?Math.max(1,+$('#pcap').value||12):await core.getS('dayCap');if(await core.getPlan(S.pd)&&!confirm('سيُعاد اقتراح العملاء غير المنفذين (تبقى الزيارات المسجلة والعملاء الذين أضفتهم يدوياً). متابعة؟'))return;await core.planDay(S.pd,cp);return render()}
  if(A==='wgen'){const cp=await core.getS('dayCap'),wd=await core.getS('workdays');let any=false;for(let i=0;i<7;i++)if(await core.getPlan(addDays(S.pd,i)))any=true;if(any&&!confirm('توجد خطط في هذا الأسبوع: سيُستبدل غير المنفذ وغير اليدوي. متابعة؟'))return;const r=await core.planWeek(S.pd,cp,wd);toast('أُنشئت/حُدّثت خطط '+r.length+' أيام');return render()}
- if(A==='pmv'){if(PMV)return;PMV=true;try{const r=await core.planMove(S.pd,d.id,+d.d);if(r&&r.err)toast(r.err)}catch(e){toast('تعذر حفظ الترتيب: '+(e&&e.message?e.message:e))}finally{PMV=false}return render()}
- if(A==='prm'){const r=await core.planRemove(S.pd,d.id);if(r.err)toast(r.err);return render()}
+ if(A==='pmv'){if(PMV)return;PMV=true;try{const r=await core.planMove(S.pd,d.id,+d.d);if(r&&r.err)toast(r.err,1)}catch(e){toast('تعذر حفظ الترتيب: '+(e&&e.message?e.message:e))}finally{PMV=false}return render()}
+ if(A==='prm'){const r=await core.planRemove(S.pd,d.id);if(r.err)toast(r.err,1);return render()}
  if(A==='pmap'){MF.vf='plan';MS.fit=false;S.tab='map';return render()}
  if(A==='mlate'){MF.vf='late';MS.fit=false;S.tab='map';return render()}
  if(A==='tdone')return openModal(`<h3>إنجاز المتابعة</h3><label>نتيجة المتابعة<textarea id=tr rows=3></textarea></label><div class=bar><button data-act=tok data-id=${d.id}>تسجيل الإنجاز</button><button class=sec data-act=close>إلغاء</button></div>`);
@@ -373,10 +386,10 @@ const tlDetail=e=>{let h=[];if(e.note)h.push(esc(e.note));if(e.reason)h.push('ا
 async function orderForm(o){const ex=o.id?o:null,c=await core.get('customers',o.customerId),lock=ex&&stIdx(ex.status)>=5,leg=!!(ex&&ex.items&&ex.items.length),
  v=ex?{orderNo:ex.orderNo||'',itemsCount:ex.itemsCount??(leg?ex.items.length:''),qtyTotal:ex.qtyTotal??(leg?ex.items.reduce((t,i)=>t+(+i.qty||0),0):''),total:ex.total??'',discountText:ex.discountText??(leg&&ex.discount?String(ex.discount):'')}:{orderNo:'',itemsCount:'',qtyTotal:'',total:'',discountText:''},d=lock?'disabled':'';
  openModal(`<form id=of data-id="${ex?ex.id:''}" data-c=${c.id} data-v="${esc(o.visitId||'')}" data-lock="${lock?1:''}"><h3>${ex?'تعديل الطلبية '+esc(ordNo(ex)):'طلبية جديدة'}: ${esc(c.name)}</h3>${o.visitId?'<p class=muted>ستُربط بالزيارة التي نتجت عنها.</p>':''}${lock?'<p class=warn>بعد الشحن لا تُعدَّل بيانات الطلبية؛ يمكن تعديل الملاحظات وموعد التسليم.</p>':''}${leg?'<p class=muted>طلبية بصيغة قديمة: بنودها القديمة محفوظة ولن تُحذف، والحقول أدناه معبّأة من بياناتها المحفوظة.</p>':''}
- <label>رقم الطلبية (من نظام الشركة)<input name=orderNo type=text inputmode=text autocomplete=off value="${esc(v.orderNo)}" ${d}></label>
- <label>عدد الأصناف<input name=itemsCount inputmode=numeric autocomplete=off value="${esc(v.itemsCount)}" ${d}></label>
- <label>الكمية (إجمالي كل الأصناف)<input name=qtyTotal inputmode=decimal autocomplete=off value="${esc(v.qtyTotal)}" ${d}></label>
- <label>السعر الإجمالي (ر.س) كما في نظام الشركة<input name=total inputmode=decimal autocomplete=off value="${esc(v.total)}" ${d}></label>
+ <label>رقم الطلبية (من نظام الشركة) <span class=req>*</span><input name=orderNo type=text inputmode=text autocomplete=off value="${esc(v.orderNo)}" ${d}></label>
+ <label>عدد الأصناف <span class=req>*</span><input name=itemsCount inputmode=numeric autocomplete=off value="${esc(v.itemsCount)}" ${d}></label>
+ <label>الكمية (إجمالي كل الأصناف) <span class=req>*</span><input name=qtyTotal inputmode=decimal autocomplete=off value="${esc(v.qtyTotal)}" ${d}></label>
+ <label>السعر الإجمالي (ر.س) كما في نظام الشركة <span class=req>*</span><input name=total inputmode=decimal autocomplete=off value="${esc(v.total)}" ${d}></label>
  <label>الخصم (نص حر، مثل: خصم 10% أو 50 ريال)<input name=discountText type=text autocomplete=off value="${esc(v.discountText)}" ${d}></label>
  <label>تاريخ التسليم المتوقع<input type=date name=expectedDate value="${ex?ex.expectedDate:''}"></label>
  <label>ملاحظات<textarea name=notes rows=2>${esc(ex?ex.notes:'')}</textarea></label>${ex?'<label>سبب التعديل (يُسجَّل)<input name=note></label>':''}
@@ -414,10 +427,10 @@ document.addEventListener('submit',async e=>{const f=e.target;if(!['of','osf','o
   r=id?await core.editOrder(id,lock?{notes:fd.notes,expectedDate:fd.expectedDate,note:fd.note}:{...F5,notes:fd.notes,expectedDate:fd.expectedDate,note:fd.note}):await core.createOrder({customerId:f.dataset.c,visitId:f.dataset.v,...F5,notes:fd.notes,expectedDate:fd.expectedDate});if(r.ok)oid=r.ok.id}
  if(f.id==='osf')r=await core.advanceOrder(id,{confirm:true,to:f.dataset.to,at:fd.at?new Date(fd.at).toISOString():undefined,confirmedBy:fd.confirmedBy,carrier:fd.carrier,tracking:fd.tracking,expectedArrival:fd.expectedArrival,note:fd.note});
  if(f.id==='otf')r=await core.addOrderTask(id,{title:fd.title,due:fd.due,key:f.dataset.key});
- if(r.err)return toast(r.err);toast(f.id==='of'&&!id?'سُجّلت الطلبية '+r.ok.no:'تم الحفظ');await render();orderView(oid)});
+ if(r.err)return toast(r.err,1);toast(f.id==='of'&&!id?'سُجّلت الطلبية '+r.ok.no:'تم الحفظ');await render();orderView(oid)});
 document.addEventListener('input',async e=>{const t=e.target;if(t.dataset&&t.dataset.of){OF[t.dataset.of]=t.value;$('#olist').innerHTML=await ordersListHtml()}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.dataset.ot){const x={...DEFOT,...await core.getS('orderTh')};x[t.dataset.ot]=Math.max(0,Number(t.value)||0);await core.setS('orderTh',x);toast('تم الحفظ')}});
-document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const d=t.dataset,A=d.act,done=async(r,m,id)=>{if(r.err)return toast(r.err);toast(m);await render();orderView(id)};
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]');if(!t)return;const d=t.dataset,A=d.act,done=async(r,m,id)=>{if(r.err)return toast(r.err,1);toast(m);await render();orderView(id)};
  if(A==='oopen')return orderView(d.id);
  if(A==='onew'){closeModal();return orderForm({customerId:d.id})}
  if(A==='onewp')return pickCust(id=>orderForm({customerId:id}));
@@ -466,7 +479,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
  if(A==='rprev'){const{o,ok}=dsRange();if(!ok)return toast('حدد فترة صحيحة (من ≤ إلى)');const[co,rp,jb]=await Promise.all(['company','rep','title'].map(k=>core.getS(k))),g=(k,dv)=>(RM[k]??dv??'').toString().trim(),
    meta={company:g('company',co),rep:g('rep',rp),job:g('job',jb),date:g('date',today())||today(),notes:g('notes'),title:g('title')};
   if(RM.save){await core.setS('company',meta.company);await core.setS('rep',meta.rep);await core.setS('title',meta.job)}
-  const rep=buildReport(RT,{...o,meta},await core.reportRaw(),today());if(rep.err)return toast(rep.err);REPORT=rep;
+  const rep=buildReport(RT,{...o,meta},await core.reportRaw(),today());if(rep.err)return toast(rep.err,1);REPORT=rep;
   return openModal(`<div class=bar><button data-act=rxl>تصدير Excel</button><button data-act=rpdf>تصدير PDF</button><button class=sec data-act=close>إغلاق</button></div><p class=muted>معاينة: هذا ما سيُصدَّر. PDF: اختر «حفظ كملف PDF» في نافذة الطباعة.</p><div class=pv>${renderReportHTML(rep)}</div>`)}
  if(A==='rxl'&&REPORT){dl(new Blob([toXlsx(REPORT)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`report-${RT}-${REPORT.range.from}_${REPORT.range.to}.xlsx`);return toast('نُزّل ملف Excel')}
  if(A==='rpdf'&&REPORT)return printReport()});

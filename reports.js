@@ -1,6 +1,6 @@
 /* reports.js — مؤشرات الأداء وبناء التقارير (منطق صرف بلا واجهة ولا تخزين). العملة: الريال السعودي (SAR). */
 const CONV_DAYS=7,CUR='ر.س',NAS='بيانات غير كافية',round1=x=>Math.round(x*10)/10;
-const fmtNum=(n,d=0)=>(+n).toLocaleString('ar-SA-u-ca-gregory',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtNum=(n,d=0)=>(+n).toLocaleString('ar-SA-u-ca-gregory-nu-latn',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmtVal=(v,f)=>v==null?NAS:f==='money'?fmtNum(v,2)+' '+CUR:f==='pct'?fmtNum(v,1)+'%':f==='dec1'?fmtNum(v,1)+' يوم':f==='date'||f==='text'?String(v):fmtNum(v,Number.isInteger(+v)?0:2);
 const _ev=(o,k)=>[...(o.timeline||[])].reverse().find(e=>e.kind==='stage'&&e.to===k),evAt=(o,k)=>{const e=_ev(o,k);return e?e.at:null},evDate=(o,k)=>{const a=evAt(o,k);return a?ymd(a):null};
 const endDate=(o,kind)=>{const e=[...(o.timeline||[])].reverse().find(e=>e.kind===kind);return e?ymd(e.at):null};

@@ -78,7 +78,7 @@ function destroyMap(){try{if(LRO){LRO.disconnect();LRO=null}clFlush(true);if(LMA
 
 function onMapClick(e){
  if(MOVE){const id=MOVE,ll=e.latlng.wrap();
-  if(confirm('تعيين موقع العميل هنا؟\n'+ll.lat.toFixed(5)+', '+ll.lng.toFixed(5))){MOVE=null;core.update('customers',id,{lat:ll.lat,lng:ll.lng}).then(r=>{if(r.err)return toast(r.err);toast('تم تحديث الموقع');SELID=id;MS.fit=true;render()})}
+  if(confirm('تعيين موقع العميل هنا؟\n'+ll.lat.toFixed(5)+', '+ll.lng.toFixed(5))){MOVE=null;core.update('customers',id,{lat:ll.lat,lng:ll.lng}).then(r=>{if(r.err)return toast(r.err,1);toast('تم تحديث الموقع');SELID=id;MS.fit=true;render()})}
   return}
  if(ATOOL)return areaClick(e.latlng.wrap());
  if(DRAG)return;                  /* نقل موقع معلّق: لا نفتح شيئاً */
@@ -155,7 +155,7 @@ async function drawRoute(fit){const lay=LROUTE,k=++RTK,msg=$('#mrtmsg');if(!lay|
  const lbl=(ll,km,ret2)=>L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:450,icon:L.divIcon({className:'rtl'+(ret2?' rtr':''),html:'<span>'+(ret2?'↩ ':'')+km.toFixed(1)+'</span>',iconSize:[48,18]})}).addTo(lay);
  if(pts.length>1)L.polyline(pts,{renderer:LREND,interactive:false,color:'#1d4ed8',weight:4,opacity:.8,lineJoin:'round'}).addTo(lay);
  if(gps&&pts.length)L.polyline([gps,pts[0]],{renderer:LREND,interactive:false,color:'#1d4ed8',weight:3,opacity:.7,dashArray:'6 8'}).addTo(lay);
- for(const x of items)L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'rtn'+(x.done?' rtd':''),html:'<span>'+x.n+'</span>',iconSize:[26,26]})}).addTo(lay);
+ for(const x of items)L.marker(x.ll,{interactive:false,keyboard:false,zIndexOffset:600,icon:L.divIcon({className:'rtn'+(x.done?' rtd':''),html:'<span>'+x.n+'</span>',iconSize:[30,30]})}).addTo(lay);
  for(const l of RLG.legs){if(l.kind==='return'){const a=_geo(cl[l.prev]),b=gps||RLG.legs.length&&_geo(cl[cl.findIndex(x=>_geo(x))]);if(a&&b){L.polyline([a,b],{renderer:LREND,interactive:false,color:'#b45309',weight:3,opacity:.85,dashArray:'3 7'}).addTo(lay);if(showLbl)lbl(mid(a,b),l.km,true)}}
   else if(showLbl){const a=l.kind==='start'?gps:_geo(cl[l.prev]),b=_geo(cl[l.i]);if(a&&b)lbl(mid(a,b),l.km,false)}}
  const st=routeStats(cl,{start:gps,driveKmh:kmh,visitMin:vmin,closed});
@@ -206,7 +206,7 @@ EXT.mfclear=()=>{Object.assign(MF,MDEF(),{vf:''});MS.fit=false;return render()};
 EXT.mfapply=async d=>{const f=(await core.listFilters()).find(x=>x.id===d.id);if(!f)return;Object.assign(MF,MDEF(),f.criteria,{custom:{...(f.criteria.custom||{})},vf:''});MS.fit=false;return render()};
 EXT.mfdel=async d=>{if(!confirm('حذف الفلتر المحفوظ؟'))return;await core.delFilter(d.id);return render()};
 EXT.mfsave=async()=>{const cr=MFK();if(!critCount(cr))return toast('حدد فلتراً أو بحثاً أولاً');const n=prompt('اسم الفلتر؟');if(n===null)return;let r=await core.saveFilter(n,cr);
- if(r.err==='exists'){if(!confirm('يوجد فلتر بهذا الاسم. استبداله؟'))return;r=await core.saveFilter(n,cr,true)}if(r.err)return toast(r.err);toast('حُفظ الفلتر');return render()};
+ if(r.err==='exists'){if(!confirm('يوجد فلتر بهذا الاسم. استبداله؟'))return;r=await core.saveFilter(n,cr,true)}if(r.err)return toast(r.err,1);toast('حُفظ الفلتر');return render()};
 
 /* تصدير نتائج التصفية الحالية (كل المطابقين بما فيهم بلا موقع) */
 const csvCell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};

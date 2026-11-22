@@ -38,7 +38,7 @@ Object.assign(EXT,{
  fugo:d=>goProf(d.id),
  fuform:d=>{if(d.c)return fuFormOpen(d.c);pickCust(id=>{if(id)fuFormOpen(id)})},
  fuedit:async d=>{const r=await core.get('reminders',d.id);if(!r||r.status!=='open')return toast('المتابعة غير مفتوحة');fuFormOpen(r.customerId,r)},
- fusave:async d=>{if(FUBUSY)return;FUBUSY=true;try{const p={title:fuV('fu_t'),due:fuV('fu_d'),note:fuV('fu_n')},r=d.id?await core.editReminder(d.id,p):await core.addReminder({customerId:d.c,...p});if(r.err)return toast(r.err);closeModal();toast(d.id?'تم تعديل المتابعة':'تمت إضافة المتابعة');render()}finally{FUBUSY=false}},
+ fusave:async d=>{if(FUBUSY)return;FUBUSY=true;try{const p={title:fuV('fu_t'),due:fuV('fu_d'),note:fuV('fu_n')},r=d.id?await core.editReminder(d.id,p):await core.addReminder({customerId:d.c,...p});if(r.err)return toast(r.err,1);closeModal();toast(d.id?'تم تعديل المتابعة':'تمت إضافة المتابعة');render()}finally{FUBUSY=false}},
  fudone:async d=>{if(FUBUSY)return;FUBUSY=true;try{let r;try{r=await core.closeReminder(d.id,'done','')}catch(e){toast('تعذّر إكمال المتابعة؛ تحقق من حالتها في القائمة');return render()}if(!r||r.err)return toast((r&&r.err)||'تعذّر إكمال المتابعة');toast('تم إكمال المتابعة');render()}finally{FUBUSY=false}},
  fucancel:async d=>{if(!confirm('إلغاء هذه المتابعة؟ يبقى سجلها في السجل بحالة «ملغاة».'))return;if(FUBUSY)return;FUBUSY=true;try{let r;try{r=await core.closeReminder(d.id,'cancelled','')}catch(e){toast('تعذّر إلغاء المتابعة؛ تحقق من حالتها في القائمة');return render()}if(!r||r.err)return toast((r&&r.err)||'تعذّر إلغاء المتابعة');toast('أُلغيت المتابعة');render()}finally{FUBUSY=false}},
  fupost:async d=>{const r=await core.get('reminders',d.id);if(!r||r.status!=='open')return toast('المتابعة غير مفتوحة');fuPostOpen(r)},
@@ -54,7 +54,7 @@ Object.assign(EXT,{
   const inP=!!(p&&p.items.some(i=>i.customerId===c.id)),exec=(ctx.vm.get(c.id)||[]).some(v=>v.date===td),W=[];
   if(!geoOk(c))W.push('بلا موقع صالح: سيُضاف إلى الخطة لكنه لا يدخل حساب المسافة ويبقى في آخر القائمة.');if(c.status==='متوقف')W.push('حالته «متوقف».');
   openModal(`<h3>إضافة إلى خطة اليوم (${td})</h3><p><b>${esc(c.name)}</b></p><p><b>سبب الاقتراح:</b> ${esc(d.r||'إضافة يدوية من مركز المتابعة')}</p>${W.map(x=>`<div class=warn>${x}</div>`).join('')}${inP?'<div class=warn>العميل في خطة اليوم مسبقاً.</div>':''}${exec?'<div class=warn>سُجلت له زيارة اليوم.</div>':''}<p class=muted>يُضاف في نهاية الخطة دون تغيير ترتيب العملاء الموجودين ودون تحسين تلقائي للمسار.</p><div class=bar><button data-act=fuplanok data-id=${c.id} data-r="${esc(d.r||'')}" ${inP||exec?'disabled':''}>إضافة</button><button class=sec data-act=close>إلغاء</button></div>`)},
- fuplanok:async d=>{if(FUBUSY)return;FUBUSY=true;try{const r=await core.planAddChecked(rToday(),d.id,d.r||'من مركز المتابعة');if(r.err)return toast(r.err);closeModal();toast('أُضيف إلى نهاية خطة اليوم');render()}finally{FUBUSY=false}}
+ fuplanok:async d=>{if(FUBUSY)return;FUBUSY=true;try{const r=await core.planAddChecked(rToday(),d.id,d.r||'من مركز المتابعة');if(r.err)return toast(r.err,1);closeModal();toast('أُضيف إلى نهاية خطة اليوم');render()}finally{FUBUSY=false}}
 });
 /* ---- كتلة المتابعات في ملف العميل (السجل الكامل: قادمة ومكتملة وملغاة ومؤجلة) ---- */
 function fuProfBlock(rems,cid){const td=rToday(),L=fuLive(rems).sort((x,y)=>(y.due||'').localeCompare(x.due||'')||String(y.createdAt||'').localeCompare(String(x.createdAt||'')));
@@ -63,3 +63,7 @@ function fuProfBlock(rems,cid){const td=rToday(),L=fuLive(rems).sort((x,y)=>(y.d
 
 /* ---- إعداد واحد اختياري: حدّ «لم تُزر منذ فترة». فارغ = دورية العميل نفسه (freq) ثم دورية تصنيفه من الإعدادات ---- */
 const _setFu=views.set;views.set=async()=>await _setFu()+`<h3>المتابعة والأولوية</h3><label>اعتبار العميل متأخراً عن الزيارة بعد (يوماً) — اتركه فارغاً لاستعمال دورية العميل/تصنيفه<input type=number min=1 max=365 data-s=staleDays value="${esc(String(await core.getS('staleDays')??''))}"></label>`;
+
+/* 4.12: عدّاد المتابعات على شريط التنقل (زر «المزيد» يفتح مركز المتابعة): متأخرة (أحمر) وإلا مستحقة اليوم (كهرماني). مؤجَّل وغير حاجب للرسم؛ يُهمل النداء الأقدم */
+let NBT=0;async function navBadgesNow(){const n=++NBT;try{const D=await core.fuCenter({from:fuGps()}),o=fuGroup(D.overdue).length,d=fuGroup(D.due).length;if(n!==NBT)return;const b=document.querySelector('nav [data-k=more]');if(!b)return;let e=b.querySelector('.bdg');if(o+d===0){if(e)e.remove();b.setAttribute('aria-label','المزيد');return}if(!e){e=document.createElement('span');e.className='bdg';b.append(e)}e.textContent=(o+d)>99?'99+':String(o+d);e.classList.toggle('due',!o);b.setAttribute('aria-label','المزيد: متأخرة '+o+' ومستحقة اليوم '+d)}catch{}}
+const navBadges=debounce(navBadgesNow,300);   /* مؤجَّل 300ms: لا ينافس الرسم، ويُحسب مرة واحدة عند توالي render */

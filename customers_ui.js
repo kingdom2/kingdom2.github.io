@@ -58,20 +58,20 @@ Object.assign(EXT,{
  actadd:d=>mform('activity','تسجيل تواصل',[fld('kind','النوع','select','call',KIND_OPTS),fld('at','الوقت (اختياري، الافتراضي الآن)','datetime-local',''),fld('note','الملخص *','textarea','')],'',d.id),
  actdel:async d=>{if(!confirm('حذف سجل التواصل؟ ينتقل إلى السلة.'))return;await core.remove('activities',d.id);render()},
  remadd:d=>mform('reminder','تذكير جديد',[fld('title','العنوان *','text',''),fld('due','الموعد *','date',today())],'',d.id),
- remdone:async d=>{const r=await core.closeReminder(d.id,'done','');if(r.err)return toast(r.err);render()},
- taskdone:async d=>{const res=prompt('نتيجة المتابعة؟ (اختياري)','');if(res===null)return;const r=await core.completeTask(d.id,res);if(r.err)return toast(r.err);render()},
+ remdone:async d=>{const r=await core.closeReminder(d.id,'done','');if(r.err)return toast(r.err,1);render()},
+ taskdone:async d=>{const res=prompt('نتيجة المتابعة؟ (اختياري)','');if(res===null)return;const r=await core.completeTask(d.id,res);if(r.err)return toast(r.err,1);render()},
  /* فلاتر العملاء */
  fclear:()=>{S.f={custom:{}};S.q='';return render()},
  fapply:async d=>{const f=(await core.listFilters()).find(x=>x.id===d.id);if(!f)return;S.f={custom:{},...f.criteria};S.q=f.criteria.q||'';S.tab='cust';return render()},
  fsave:async()=>{if(!critCount({...S.f,q:S.q}))return toast('حدد فلتراً أو بحثاً أولاً');const n=prompt('اسم الفلتر؟');if(n===null)return;let r=await core.saveFilter(n,{...S.f,q:S.q});
-  if(r.err==='exists'){if(!confirm('يوجد فلتر بهذا الاسم. استبداله؟'))return;r=await core.saveFilter(n,{...S.f,q:S.q},true)}if(r.err)return toast(r.err);toast('حُفظ الفلتر');return render()},
+  if(r.err==='exists'){if(!confirm('يوجد فلتر بهذا الاسم. استبداله؟'))return;r=await core.saveFilter(n,{...S.f,q:S.q},true)}if(r.err)return toast(r.err,1);toast('حُفظ الفلتر');return render()},
  fdel:async d=>{if(!confirm('حذف الفلتر المحفوظ؟'))return;await core.delFilter(d.id);return render()},
  migok:async()=>{await core.ackMigration();render()},
  /* التصنيف */
- clssave:async()=>{const g=k=>$('#cr_'+k).value,n=k=>g(k)===''?null:Number(dig(g(k))),r={mode:g('mode'),windowDays:n('windowDays'),amountA:n('amountA'),amountB:n('amountB'),pctA:n('pctA'),pctB:n('pctB')},err=classRulesError(r);if(err)return toast(err);await core.setS('classRules',r);CLP=null;toast('حُفظت القواعد');render()},
+ clssave:async()=>{const g=k=>$('#cr_'+k).value,n=k=>g(k)===''?null:Number(dig(g(k))),r={mode:g('mode'),windowDays:n('windowDays'),amountA:n('amountA'),amountB:n('amountB'),pctA:n('pctA'),pctB:n('pctB')},err=classRulesError(r);if(err)return toast(err,1);await core.setS('classRules',r);CLP=null;toast('حُفظت القواعد');render()},
  clsprev:async()=>{CLP=await core.classPreview();render()},
  clsapply:async()=>{if(!CLP||!CLP.items||!CLP.items.length)return;if(!confirm('تغيير تصنيف '+CLP.items.length+' عميل؟ تُنشأ نسخة تلقائية قبل التطبيق ويمكن استعادتها.'))return;const n=await core.applyClasses(CLP.items);CLP=null;toast('تم تغيير '+n+' عميل');render()},
- clsmove:async d=>{const cnt=await core.usage('classes',d.v);const to=await pick('نقل '+cnt+' عميل من التصنيف '+d.v+' إلى',(await core.getS('classes')).filter(x=>x!==d.v));if(to===null)return;if(!confirm('نقل '+cnt+' عميل من '+d.v+' إلى '+to+'؟ تُنشأ نسخة تلقائية قبل النقل.'))return;const r=await core.removeItem('classes',d.v,to);if(r.err)return toast(r.err);toast('نُقل '+r.moved+' عميل');render()},
+ clsmove:async d=>{const cnt=await core.usage('classes',d.v);const to=await pick('نقل '+cnt+' عميل من التصنيف '+d.v+' إلى',(await core.getS('classes')).filter(x=>x!==d.v));if(to===null)return;if(!confirm('نقل '+cnt+' عميل من '+d.v+' إلى '+to+'؟ تُنشأ نسخة تلقائية قبل النقل.'))return;const r=await core.removeItem('classes',d.v,to);if(r.err)return toast(r.err,1);toast('نُقل '+r.moved+' عميل');render()},
  /* المنتجات */
  pradd:()=>prForm(),predit:async d=>prForm(await core.get('products',d.id)),
  prdel:async d=>{if(!confirm('حذف المنتج؟ ينتقل إلى السلة، ولا تتأثر الطلبيات القديمة.'))return;await core.remove('products',d.id);render()},
@@ -90,7 +90,8 @@ const gsHtml=r=>{const n=r.customers.length+r.contacts.length+r.orders.length+r.
  +(r.contacts.length?'<h4>جهات الاتصال ('+r.contacts.length+')</h4>'+r.contacts.slice(0,50).map(t=>`<div class=row data-act=prof data-id=${t.customerId}><div class=t><b>${esc(t.name)}</b><div class=muted>${esc([t.customerName,t.role,t.phone].filter(Boolean).join(' · '))}</div></div></div>`).join(''):'')
  +(r.orders.length?'<h4>الطلبيات ('+r.orders.length+')</h4>'+r.orders.slice(0,50).map(o=>`<div class=row data-act=oopen data-id=${o.id}><div class=t><b>${esc(ordNo(o))}</b><div class=muted>${esc(o.customerName)} · ${fmtNum(o.total,2)} ر.س · ${esc(stName(o.status))}</div></div></div>`).join(''):'')
  +(r.products.length?'<h4>المنتجات ('+r.products.length+')</h4>'+r.products.slice(0,50).map(p=>`<div class=row data-act=predit data-id=${p.id}><div class=t><b>${esc(p.name)}</b><div class=muted>${esc([p.sku,p.category].filter(Boolean).join(' · '))}</div></div></div>`).join(''):'')};
-document.addEventListener('input',async e=>{if(e.target.id!=='gs')return;$('#gres').innerHTML=gsHtml(await core.searchAll(e.target.value))});
+let GSEQ=0;const gsDeb=debounce(async v=>{const n=++GSEQ,h=gsHtml(await core.searchAll(v));if(n===GSEQ)setHtml($('#gres'),h)},200);   /* 4.12: تأخير 200ms وتجاهل النتائج المتأخرة */
+document.addEventListener('input',e=>{if(e.target.id!=='gs')return;gsDeb(e.target.value)});
 views.srch=async()=>`<h3>بحث شامل</h3><input id=gs placeholder="اسم عميل، جوال، حي، رقم طلبية، منتج، جهة اتصال…" autofocus><div id=gres><p class=muted>اكتب للبحث في العملاء وجهات الاتصال والطلبيات والمنتجات.</p></div>`;
 
 /* ---- التصنيف ---- */
